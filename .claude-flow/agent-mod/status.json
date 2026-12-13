@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "updatedMs": 1797129035532,
+  "mod": "agent",
+  "modVersion": "0.4.0",
+  "guard": true,
+  "summary": "Managed workflows off; budget 2500 cents; inline off; secrets on",
+  "calls": 0,
+  "blocked": 0,
+  "startedMs": 1797129035064
+}

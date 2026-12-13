@@ -1,0 +1,190 @@
+{
+  "name": "0-Cost Marketing Automation - Outreach & Reply Detector",
+  "nodes": [
+    {
+      "parameters": {
+        "pollTimes": {
+          "item": [
+            {
+              "mode": "everyMinute"
+            }
+          ]
+        },
+        "table": "leads",
+        "operation": "getAll",
+        "returnAll": true
+      },
+      "name": "NocoDB Get New Leads",
+      "type": "n8n-nodes-base.noCoDb",
+      "typeVersion": 1,
+      "position": [250, 300]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "string": [
+            {
+              "value1": "={{ $json.status }}",
+              "operation": "equal",
+              "value2": "New"
+            }
+          ]
+        }
+      },
+      "name": "Filter New Leads",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 1,
+      "position": [470, 300]
+    },
+    {
+      "parameters": {
+        "url": "https://api.brevo.com/v3/smtp/email",
+        "method": "POST",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "api-key",
+              "value": "your-brevo-api-key"
+            }
+          ]
+        },
+        "options": {},
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "sender",
+              "value": "={{ { \"name\": \"Growth Team\", \"email\": \"outreach@yourdomain.com\" } }}"
+            },
+            {
+              "name": "to",
+              "value": "={{ [ { \"email\": $json.email, \"name\": $json.business_name } ] }}"
+            },
+            {
+              "name": "subject",
+              "value": "Quick question regarding { { $json.business_name } }'s online growth"
+            },
+            {
+              "name": "htmlContent",
+              "value": "<p>Hello {{ $json.business_name }},\n\nI noticed your business in {{ $json.city }}. We help local businesses scale their client acquisition at zero software cost.\n\nAre you open to seeing a 2-minute breakdown?</p>"
+            }
+          ]
+        }
+      },
+      "name": "Send Day 1 Email (Brevo)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 3,
+      "position": [690, 200]
+    },
+    {
+      "parameters": {
+        "unit": "hours",
+        "value": 24
+      },
+      "name": "Wait 24 Hours",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1,
+      "position": [910, 200],
+      "webhookId": "wait-day-2"
+    },
+    {
+      "parameters": {
+        "url": "http://evolution-api:3003/message/sendText/default",
+        "method": "POST",
+        "sendHeaders": true,
+        "headerHeaders": {
+          "apikey": "evolution-secret-key"
+        },
+        "bodyParameters": {
+          "number": "={{ $json.phone }}",
+          "text": "Salam {{ $json.business_name }}, following up on my email. Interested in scaling client acquisition in {{ $json.city }}?"
+        }
+      },
+      "name": "Send Day 2 WhatsApp (Evolution API)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 3,
+      "position": [1130, 200]
+    },
+    {
+      "parameters": {
+        "mailbox": "INBOX",
+        "downloadAttachments": false
+      },
+      "name": "IMAP Reply Trigger",
+      "type": "n8n-nodes-base.emailReadImap",
+      "typeVersion": 1,
+      "position": [250, 600]
+    },
+    {
+      "parameters": {
+        "url": "https://api.telegram.org/botyour-telegram-bot-token-here/sendMessage",
+        "method": "POST",
+        "bodyParameters": {
+          "chat_id": "your-telegram-chat-id-here",
+          "text": "🔥 Hot Lead Reply from {{ $json.from }}: {{ $json.text }}"
+        }
+      },
+      "name": "Telegram Alert & Pause",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 3,
+      "position": [500, 600]
+    }
+  ],
+  "connections": {
+    "NocoDB Get New Leads": {
+      "main": [
+        [
+          {
+            "node": "Filter New Leads",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Filter New Leads": {
+      "main": [
+        [
+          {
+            "node": "Send Day 1 Email (Brevo)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send Day 1 Email (Brevo)": {
+      "main": [
+        [
+          {
+            "node": "Wait 24 Hours",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait 24 Hours": {
+      "main": [
+        [
+          {
+            "node": "Send Day 2 WhatsApp (Evolution API)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IMAP Reply Trigger": {
+      "main": [
+        [
+          {
+            "node": "Telegram Alert & Pause",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  }
+}

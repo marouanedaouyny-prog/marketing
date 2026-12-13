@@ -1,0 +1,41 @@
+services:
+  openwa:
+    image: ghcr.io/rmyndharis/openwa:latest
+    container_name: openwa
+    restart: unless-stopped
+    ports:
+      - "2785:2785"
+    environment:
+      - ENGINE_TYPE=baileys
+      - API_KEY=openwa-secret-key
+    volumes:
+      - openwa_data:/app/tokens
+
+  app:
+    build: .
+    container_name: marketing_app
+    restart: unless-stopped
+    ports:
+      - "8000:8000"
+    environment:
+      - APP_PORT=8000
+      - OPENWA_URL=http://openwa:2785
+      - OPENWA_API_KEY=openwa-secret-key
+      - OPENWA_SESSION=default
+      - ADMIN_WHATSAPP_NUMBER=+212600000000
+      - APP_BASE_URL=http://localhost:8000
+      - BILLIONMAIL_SMTP_HOST=smtp.billionmail.local
+      - BILLIONMAIL_SMTP_PORT=587
+      - BILLIONMAIL_SMTP_USER=user@domain.com
+      - BILLIONMAIL_SMTP_PASS=password
+      - BILLIONMAIL_IMAP_HOST=imap.billionmail.local
+      - BILLIONMAIL_IMAP_PORT=993
+      - BILLIONMAIL_IMAP_USER=user@domain.com
+      - BILLIONMAIL_IMAP_PASS=password
+    volumes:
+      - .:/app
+    depends_on:
+      - openwa
+
+volumes:
+  openwa_data:

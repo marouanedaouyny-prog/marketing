@@ -1,0 +1,14 @@
+[
+  {
+    "business_name": "Clinique Dentaire in Casablanca",
+    "phone": "+212600000001",
+    "website": "https://example1.com",
+    "rating": 4,
+    "review_count": 50,
+    "address": "95 Rue de la Liberté, Casablanca",
+    "email": "",
+    "has_whatsapp": true,
+    "status": "New",
+    "last_contacted_at": "2026-12-13T13:58:54Z"
+  }
+]

@@ -1,0 +1,306 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>0-Cost Marketing Automation Dashboard</title>
+    <script src="https://cdn.tailwindcss.com" integrity="sha384-..." crossorigin="anonymous"></script>
+    <script src="https://unpkg.com/htmx.org@1.9.10" integrity="sha384-..." crossorigin="anonymous"></script>
+</head>
+<body class="bg-gray-100 font-sans min-h-screen">
+    <!-- Navigation / Header -->
+    <header class="bg-indigo-900 text-white shadow-md">
+        <div class="max-w-7xl mx-auto px-4 py-4 flex justify-between items-center">
+            <h1 class="text-xl font-bold flex items-center gap-2">
+                🚀 0-Cost Marketing Automation Engine
+            </h1>
+            <div class="text-sm bg-indigo-800 px-3 py-1 rounded-full">
+                Status: <span class="text-green-400 font-semibold">● Active (Zero n8n)</span>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Container -->
+    <main class="max-w-7xl mx-auto px-4 py-8">
+        <!-- Tabs Navigation -->
+        <div class="flex border-b border-gray-300 mb-6 space-x-8">
+            <a href="/?tab=services" class="pb-3 font-semibold {{ 'border-b-2 border-indigo-600 text-indigo-600' if tab == 'services' else 'text-gray-500 hover:text-gray-700' }}">
+                1. Services & Templates
+            </a>
+            <a href="/?tab=leads" class="pb-3 font-semibold {{ 'border-b-2 border-indigo-600 text-indigo-600' if tab == 'leads' else 'text-gray-500 hover:text-gray-700' }}">
+                2. Scraper & Leads
+            </a>
+            <a href="/?tab=campaigns" class="pb-3 font-semibold {{ 'border-b-2 border-indigo-600 text-indigo-600' if tab == 'campaigns' else 'text-gray-500 hover:text-gray-700' }}">
+                3. Campaigns
+            </a>
+            <a href="/?tab=hot_leads" class="pb-3 font-semibold {{ 'border-b-2 border-indigo-600 text-indigo-600' if tab == 'hot_leads' else 'text-gray-500 hover:text-gray-700' }}">
+                4. Hot Leads (Accepted & Replied)
+            </a>
+        </div>
+
+        <!-- ================= TAB 1: SERVICES & TEMPLATES ================= -->
+        {% if tab == 'services' %}
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+            <!-- Create Service Form -->
+            <div class="bg-white p-6 rounded-2xl shadow-sm border border-gray-200">
+                <h2 class="text-lg font-bold text-gray-800 mb-4">Create Service & Templates</h2>
+                <form action="/services/create" method="POST" class="space-y-4">
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-1">Service Name</label>
+                        <input type="text" name="name" required placeholder="e.g. Web Design & SEO" class="w-full border border-gray-300 rounded-xl px-4 py-2 focus:ring-2 focus:ring-indigo-500 outline-none">
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-1">Email Subject</label>
+                        <input type="text" name="email_subject" required placeholder="Quick question regarding {business}" class="w-full border border-gray-300 rounded-xl px-4 py-2 focus:ring-2 focus:ring-indigo-500 outline-none">
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-1">Email Body (HTML)</label>
+                        <textarea name="email_body" rows="4" required placeholder="Hello {name}, I noticed {business}..." class="w-full border border-gray-300 rounded-xl px-4 py-2 focus:ring-2 focus:ring-indigo-500 outline-none"></textarea>
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-1">WhatsApp Template</label>
+                        <textarea name="wa_template" rows="4" required placeholder="Hello {name}! {Hi|Salam|Hello} from our team..." class="w-full border border-gray-300 rounded-xl px-4 py-2 focus:ring-2 focus:ring-indigo-500 outline-none"></textarea>
+                        <p class="text-xs text-gray-500 mt-1">Supports variables: {name}, {business}, {service}, {city}, {accept_url} and spintax {a|b|c}</p>
+                    </div>
+                    <button type="submit" class="w-full bg-indigo-600 text-white font-semibold py-2.5 rounded-xl hover:bg-indigo-700 transition">Save Service</button>
+                </form>
+            </div>
+
+            <!-- Services List -->
+            <div class="lg:col-span-2 bg-white p-6 rounded-2xl shadow-sm border border-gray-200">
+                <h2 class="text-lg font-bold text-gray-800 mb-4">Existing Services</h2>
+                {% if not services %}
+                <p class="text-gray-500 text-center py-8">No services configured yet.</p>
+                {% else %}
+                <div class="space-y-4">
+                    {% for s in services %}
+                    <div class="border border-gray-200 rounded-xl p-4 flex justify-between items-start">
+                        <div>
+                            <h3 class="font-bold text-indigo-900 text-lg">{{ s.name }}</h3>
+                            <p class="text-xs text-gray-400 mt-0.5">Created: {{ s.created_at }}</p>
+                            <div class="mt-3 space-y-2 text-sm text-gray-600">
+                                <div><strong class="text-gray-700">Subject:</strong> {{ s.email_subject }}</div>
+                                <div><strong class="text-gray-700">WhatsApp:</strong> {{ s.wa_template }}</div>
+                            </div>
+                        </div>
+                        <form action="/services/{{ s.id }}/delete" method="POST" onsubmit="return confirm('Delete this service?');">
+                            <button type="submit" class="text-red-500 hover:text-red-700 text-sm font-medium">Delete</button>
+                        </form>
+                    </div>
+                    {% endfor %}
+                </div>
+                {% endif %}
+            </div>
+        </div>
+        {% endif %}
+
+        <!-- ================= TAB 2: SCRAPER & LEADS ================= -->
+        {% if tab == 'leads' %}
+        <div class="space-y-6">
+            <!-- Scraper Trigger & Assign Bar -->
+            <div class="bg-white p-6 rounded-2xl shadow-sm border border-gray-200 grid grid-cols-1 md:grid-cols-2 gap-6">
+                <!-- Run Scraper -->
+                <div>
+                    <h2 class="text-lg font-bold text-gray-800 mb-4">Run Scraper Job</h2>
+                    <form action="/scraper/run" method="POST" class="space-y-4">
+                        <div class="grid grid-cols-2 gap-4">
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700 mb-1">Niche / Keyword</label>
+                                <input type="text" name="niche" required placeholder="Clinique Dentaire" class="w-full border border-gray-300 rounded-xl px-4 py-2 outline-none focus:ring-2 focus:ring-indigo-500">
+                            </div>
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700 mb-1">City / Location</label>
+                                <input type="text" name="city" required placeholder="Casablanca" class="w-full border border-gray-300 rounded-xl px-4 py-2 outline-none focus:ring-2 focus:ring-indigo-500">
+                            </div>
+                        </div>
+                        <button type="submit" class="w-full bg-green-600 text-white font-semibold py-2.5 rounded-xl hover:bg-green-700 transition">Start Scraper Job</button>
+                    </form>
+                </div>
+
+                <!-- Assign Selected Leads -->
+                <div>
+                    <h2 class="text-lg font-bold text-gray-800 mb-4">Assign Selected Leads to Service</h2>
+                    <form action="/leads/assign" method="POST" id="assignForm" class="space-y-4">
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-1">Target Service</label>
+                            <select name="service_id" required class="w-full border border-gray-300 rounded-xl px-4 py-2 outline-none focus:ring-2 focus:ring-indigo-500">
+                                <option value="">Select a service...</option>
+                                {% for s in services %}
+                                <option value="{{ s.id }}">{{ s.name }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <button type="submit" class="w-full bg-indigo-600 text-white font-semibold py-2.5 rounded-xl hover:bg-indigo-700 transition">Queue Selected Leads</button>
+                    </form>
+                </div>
+            </div>
+
+            <!-- Leads Table -->
+            <div class="bg-white rounded-2xl shadow-sm border border-gray-200 overflow-hidden">
+                <div class="px-6 py-4 border-b border-gray-200 flex justify-between items-center">
+                    <h2 class="font-bold text-gray-800">Scraped Leads Database</h2>
+                    <span class="text-sm text-gray-500">Total Leads: {{ leads|length }}</span>
+                </div>
+                {% if not leads %}
+                <p class="text-gray-500 text-center py-12">No leads scraped yet. Run a scraper job above.</p>
+                {% else %}
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left border-collapse">
+                        <thead>
+                            <tr class="bg-gray-50 text-gray-600 text-xs uppercase tracking-wider">
+                                <th class="p-4"><input type="checkbox" id="selectAll" onclick="toggleAll(this)"></th>
+                                <th class="p-4">Business</th>
+                                <th class="p-4">Contact</th>
+                                <th class="p-4">Location</th>
+                                <th class="p-4">Service</th>
+                                <th class="p-4">Status</th>
+                                <th class="p-4 text-right">Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-gray-200 text-sm">
+                            {% for l in leads %}
+                            <tr class="hover:bg-gray-50">
+                                <td class="p-4"><input type="checkbox" name="lead_ids" value="{{ l.id }}" form="assignForm" class="lead-checkbox"></td>
+                                <td class="p-4 font-medium text-gray-900">{{ l.business_name }}</td>
+                                <td class="p-4 text-gray-600">
+                                    <div>{{ l.phone or 'No Phone' }}</div>
+                                    <div class="text-xs text-gray-400">{{ l.email or 'No Email' }}</div>
+                                </td>
+                                <td class="p-4 text-gray-600">{{ l.city }}</td>
+                                <td class="p-4 text-indigo-600 font-medium">{{ l.service_name or 'Unassigned' }}</td>
+                                <td class="p-4">
+                                    <span class="px-2.5 py-1 text-xs rounded-full font-semibold
+                                        {% if l.status == 'New' %} bg-gray-100 text-gray-700
+                                        {% elif l.status == 'Selected' %} bg-blue-100 text-blue-700
+                                        {% elif l.status == 'Email_Sent' or l.status == 'WA_Sent' %} bg-yellow-100 text-yellow-700
+                                        {% elif l.status == 'Accepted' %} bg-green-100 text-green-700
+                                        {% else %} bg-gray-100 text-gray-800 {% endif %}">
+                                        {{ l.status }}
+                                    </span>
+                                </td>
+                                <td class="p-4 text-right">
+                                    <form action="/leads/{{ l.id }}/delete" method="POST" class="inline">
+                                        <button type="submit" class="text-red-400 hover:text-red-600 text-xs">Delete</button>
+                                    </form>
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+        <script>
+            function toggleAll(source) {
+                checkboxes = document.querySelectorAll('.lead-checkbox');
+                checkboxes.forEach(cb => cb.checked = source.checked);
+            }
+        </script>
+        {% endif %}
+
+        <!-- ================= TAB 3: CAMPAIGNS ================= -->
+        {% if tab == 'campaigns' %}
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+            {% if not campaigns %}
+            <div class="col-span-full bg-white p-12 rounded-2xl text-center text-gray-500">
+                No services or campaigns found. Create a service first.
+            </div>
+            {% else %}
+            {% for c in campaigns %}
+            <div class="bg-white p-6 rounded-2xl shadow-sm border border-gray-200 flex flex-col justify-between">
+                <div>
+                    <div class="flex justify-between items-start mb-2">
+                        <h3 class="text-lg font-bold text-gray-900">{{ c.name }}</h3>
+                        <span class="px-2.5 py-1 text-xs rounded-full font-semibold {{ 'bg-green-100 text-green-700' if c.is_running else 'bg-gray-100 text-gray-650' }}">
+                            {{ 'Running' if c.is_running else 'Paused' }}
+                        </span>
+                    </div>
+                    <div class="space-y-2 mt-4 text-sm text-gray-600">
+                        <div class="flex justify-between"><span>Queued (Selected):</span> <strong class="text-indigo-600">{{ c.queued_count }}</strong></div>
+                        <div class="flex justify-between"><span>Active Outreach:</span> <strong class="text-yellow-600">{{ c.active_count }}</strong></div>
+                        <div class="flex justify-between"><span>Successful / Hot:</span> <strong class="text-green-600">{{ c.success_count }}</strong></div>
+                    </div>
+                </div>
+                <div class="mt-6 pt-4 border-t border-gray-100">
+                    <form action="/campaigns/{{ c.id }}/toggle" method="POST">
+                        <button type="submit" class="w-full py-2.5 rounded-xl font-semibold text-white transition {{ 'bg-red-600 hover:bg-red-700' if c.is_running else 'bg-green-600 hover:bg-green-700' }}">
+                            {{ 'Pause Campaign' if c.is_running else 'Start Campaign' }}
+                        </button>
+                    </form>
+                </div>
+            </div>
+            {% endfor %}
+            {% endif %}
+        </div>
+        {% endif %}
+
+        <!-- ================= TAB 4: HOT LEADS ================= -->
+        {% if tab == 'hot_leads' %}
+        <div class="bg-white rounded-2xl shadow-sm border border-gray-200 overflow-hidden">
+            <div class="px-6 py-4 border-b border-gray-200 flex justify-between items-center">
+                <h2 class="font-bold text-gray-800">🔥 Hot Leads (Accepted & Replied)</h2>
+                <span class="text-sm text-gray-500">Total Hot Leads: {{ hot_leads|length }}</span>
+            </div>
+            {% if not hot_leads %}
+            <p class="text-gray-500 text-center py-12">No hot leads yet. When leads reply or accept, they will appear here instantly.</p>
+            {% else %}
+            <div class="overflow-x-auto">
+                <table class="w-full text-left border-collapse">
+                    <thead>
+                        <tr class="bg-gray-50 text-gray-600 text-xs uppercase tracking-wider">
+                            <th class="p-4">Business</th>
+                            <th class="p-4">Contact</th>
+                            <th class="p-4">Service</th>
+                            <th class="p-4">Status</th>
+                            <th class="p-4">Chat / WhatsApp</th>
+                            <th class="p-4 text-right">Toggle Status</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-gray-200 text-sm">
+                        {% for hl in hot_leads %}
+                        <tr class="hover:bg-gray-50">
+                            <td class="p-4 font-medium text-gray-900">{{ hl.business_name }}</td>
+                            <td class="p-4 text-gray-600">
+                                <div>{{ hl.phone }}</div>
+                                <div class="text-xs text-gray-400">{{ hl.email }}</div>
+                            </td>
+                            <td class="p-4 text-indigo-600 font-medium">{{ hl.service_name }}</td>
+                            <td class="p-4">
+                                <span class="px-2.5 py-1 text-xs rounded-full font-semibold
+                                    {% if hl.status == 'Accepted' %} bg-green-100 text-green-700
+                                    {% elif hl.status == 'Replied' %} bg-blue-100 text-blue-700
+                                    {% else %} bg-purple-100 text-purple-700 {% endif %}">
+                                    {{ hl.status }}
+                                </span>
+                            </td>
+                            <td class="p-4">
+                                {% if hl.phone %}
+                                <a href="https://wa.me/{{ hl.phone.replace('+', '') }}" target="_blank" class="inline-flex items-center gap-1 bg-green-500 text-white px-3 py-1.5 rounded-lg text-xs font-semibold hover:bg-green-600">
+                                    💬 Open WhatsApp
+                                </a>
+                                {% else %}
+                                <span class="text-gray-400 text-xs">No Phone</span>
+                                {% endif %}
+                            </td>
+                            <td class="p-4 text-right">
+                                <form action="/leads/{{ hl.id }}/status" method="POST" class="inline-flex gap-2">
+                                    <select name="status" onchange="this.form.submit()" class="text-xs border border-gray-300 rounded-lg px-2 py-1 outline-none">
+                                        <option value="Accepted" {{ 'selected' if hl.status == 'Accepted' }}>Accepted</option>
+                                        <option value="Replied" {{ 'selected' if hl.status == 'Replied' }}>Replied</option>
+                                        <option value="Converted" {{ 'selected' if hl.status == 'Converted' }}>Converted</option>
+                                        <option value="Opt_Out" {{ 'selected' if hl.status == 'Opt_Out' }}>Opt Out</option>
+                                    </select>
+                                </form>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% endif %}
+        </div>
+        {% endif %}
+    </main>
+</body>
+</html>
