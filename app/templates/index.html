@@ -150,7 +150,7 @@
             <div class="bg-white p-4 rounded-2xl shadow-sm border border-gray-200 flex flex-wrap gap-3 items-center justify-between">
                 <div class="flex flex-wrap gap-2 items-center">
                     <span class="text-xs font-bold text-gray-500 uppercase tracking-wider mr-2">Segments:</span>
-                    <a href="/?tab=leads&filter_segment=all&filter_type={{ filter_type }}" class="px-3 py-1 rounded-full text-xs font-semibold {{ 'bg-indigo-600 text-white' : 'bg-gray-100 text-gray-700 hover:bg-gray-200' }}">All Segments</a>
+                    <a href="/?tab=leads&filter_segment=all&filter_type={{ filter_type }}" class="px-3 py-1 rounded-full text-xs font-semibold {{ 'bg-indigo-600 text-white' if filter_segment == 'all' else 'bg-gray-100 text-gray-700 hover:bg-gray-200' }}">All Segments</a>
                     <a href="/?tab=leads&filter_segment=service_no_website&filter_type={{ filter_type }}" class="px-3 py-1 rounded-full text-xs font-semibold {{ 'bg-indigo-600 text-white' if filter_segment == 'service_no_website' else 'bg-gray-100 text-gray-700 hover:bg-gray-200' }}">Services (No Website)</a>
                     <a href="/?tab=leads&filter_segment=company&filter_type={{ filter_type }}" class="px-3 py-1 rounded-full text-xs font-semibold {{ 'bg-indigo-600 text-white' if filter_segment == 'company' else 'bg-gray-100 text-gray-700 hover:bg-gray-200' }}">Companies</a>
                 </div>
