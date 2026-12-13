@@ -120,10 +120,31 @@ def has_real_website(url):
 
 
 def crawl_website_emails(website, timeout=10.0, client=None):
-    """Visit homepage, /contact, /a-propos, return extracted emails."""
+    """Visit homepage, /contact, /a-propos, return extracted emails (with SSRF protection against private IPs)."""
     if not website or not has_real_website(website):
         return []
-    base = website if website.startswith("http") else "https://" + website
+
+    # SSRF mitigation: parse URL and block private/loopback/link-local IPs
+    from urllib.parse import urlparse
+    import socket
+
+    parsed = urlparse(website if "://" in website else "https://" + website)
+    hostname = parsed.hostname
+    if not hostname:
+        return []
+
+    try:
+        # Resolve hostname to IP
+        ip = socket.gethostbyname(hostname)
+        # Check against private / loopback ranges
+        import ipaddress
+        ip_obj = ipaddress.ip_address(ip)
+        if ip_obj.is_private or ip_obj.is_loopback or ip_obj.is_link_local or ip_obj.is_reserved:
+            return []
+    except Exception:
+        return []
+
+    base = f"{parsed.scheme}://{hostname}"
     base = base.rstrip("/")
     urls = [base, base + "/contact", base + "/a-propos"]
     emails = set()
