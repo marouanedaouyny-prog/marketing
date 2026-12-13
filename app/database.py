@@ -36,6 +36,8 @@ def init_db():
             email TEXT,
             website TEXT,
             has_whatsapp BOOLEAN DEFAULT 0,
+            has_website BOOLEAN DEFAULT 0,
+            segment TEXT DEFAULT 'service_no_website',
             status TEXT DEFAULT 'New',
             created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
             FOREIGN KEY (service_id) REFERENCES services(id)

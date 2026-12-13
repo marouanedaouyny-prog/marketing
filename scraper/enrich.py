@@ -1,4 +1,4 @@
-"""Enrichment helpers (PRD §3 Module 1, FR-1.3 / FR-1.4 / FR-1.5, FR-2.1)."""
+"""Enrichment helpers for Morocco-only 2-segment lead acquisition."""
 import re
 import random
 import dns.resolver
@@ -7,6 +7,7 @@ from bs4 import BeautifulSoup
 
 EMAIL_RE = re.compile(r"\b[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}\b")
 JUNK_SUBSTRINGS = ("sentry.io", "example.com", ".png", ".jpg", ".gif", ".webp", ".svg", "wixpress", "godaddy.com", "cloudflare")
+SOCIAL_DOMAINS = ("facebook.com", "instagram.com", "wa.me", "linktr.ee", "twitter.com", "tiktok.com", "linkedin.com")
 
 _mx_cache = {}
 
@@ -63,43 +64,68 @@ def has_mx(email):
     return result
 
 
-def normalize_phone(raw, country_code="212"):
-    """Normalize to E.164 (+<cc><number>) or None if unusable."""
+def normalize_morocco_phone(raw):
+    """Normalize and strictly validate Morocco phone numbers (+212...).
+    Returns E.164 string (+212...) or None if invalid/non-Moroccan.
+    """
     if not raw:
         return None
     s = str(raw).strip()
-    if s.startswith("00"):
+    if s.startswith("00212"):
         s = "+" + s[2:]
+    elif s.startswith("212"):
+        s = "+" + s
+
     digits = re.sub(r"[^\d+]", "", s)
-    if digits.startswith("+"):
-        num = digits[1:]
-    elif digits.startswith("0"):
-        num = country_code + digits[1:]
-    elif digits.startswith(country_code):
+    if digits.startswith("+212"):
         num = digits
+    elif digits.startswith("0") and len(digits) == 10:
+        num = "+212" + digits[1:]
+    elif len(digits) == 9 and digits.startswith(("6", "7", "5")):
+        num = "+212" + digits
     else:
-        num = country_code + digits
-    if not (9 <= len(num) <= 15):
         return None
-    return "+" + num
+
+    # Strict Morocco format check: +212 followed by 9 digits starting with 5, 6, or 7
+    if re.fullmatch(r"\+212[567]\d{8}", num):
+        return num
+    return None
 
 
-def is_mobile_e164(e164):
-    """Morocco: +212 6/7 = mobile (WhatsApp-capable); +212 5 = landline."""
+def classify_phone_morocco(e164):
+    """Classify Morocco phone:
+    - +2126... or +2127... -> mobile_whatsapp (WhatsApp-eligible)
+    - +2125... -> landline (skip WhatsApp)
+    """
     if not e164:
+        return "none"
+    if e164.startswith("+2126") or e164.startswith("+2127"):
+        return "mobile_whatsapp"
+    elif e164.startswith("+2125"):
+        return "landline"
+    return "unknown"
+
+
+def has_real_website(url):
+    """Return True if URL is a real business website, False if empty or just social media link."""
+    if not url:
         return False
-    if e164.startswith("+212"):
-        return len(e164) > 4 and e164[4] in "67"
-    return True  # non-Morocco numbers: assume mobile
+    u = url.lower().strip()
+    if not u.startswith("http"):
+        u = "https://" + u
+    for soc in SOCIAL_DOMAINS:
+        if soc in u:
+            return False
+    return True
 
 
 def crawl_website_emails(website, timeout=10.0, client=None):
-    """Visit homepage and /contact, return extracted emails."""
-    if not website:
+    """Visit homepage, /contact, /a-propos, return extracted emails."""
+    if not website or not has_real_website(website):
         return []
     base = website if website.startswith("http") else "https://" + website
     base = base.rstrip("/")
-    urls = [base, base + "/contact"]
+    urls = [base, base + "/contact", base + "/a-propos"]
     emails = set()
     own_client = client is None
     client = client or httpx.Client(timeout=timeout, follow_redirects=True, headers={"User-Agent": "Mozilla/5.0"})
@@ -125,15 +151,15 @@ def spintax_render(template, variables=None):
         return random.choice(m.group(1).split("|"))
 
     text = template or ""
-    # Substitute variables first so {{var}} is not consumed by the spintax regex
     for k, v in variables.items():
         text = text.replace("{{" + k + "}}", str(v))
+        text = text.replace("{" + k + "}", str(v))
     text = re.sub(r"\{([^{}]+)\}", _spin, text)
     return text
 
 
 def dedupe_leads(leads, existing_phones=None, existing_emails=None):
-    """Drop leads whose phone or email already exists (FR-1.5)."""
+    """Drop leads whose phone or email already exists."""
     phones = set(existing_phones or [])
     emails = {e.lower() for e in (existing_emails or [])}
     out, seen_p, seen_e = [], set(), set()

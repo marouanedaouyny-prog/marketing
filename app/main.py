@@ -11,22 +11,23 @@ from app.openwa import send_admin_alert
 from app.billionmail import poll_imap_replies
 from app.worker import run_campaign, campaign_states
 
-app = FastAPI(title="0-Cost Marketing Automation Dashboard")
+app = FastAPI(title="0-Cost Marketing Automation Dashboard (Morocco)")
 
 templates_dir = Path(__file__).parent / "templates"
 templates_dir.mkdir(exist_ok=True)
 templates = Jinja2Templates(directory=str(templates_dir))
 
+# Shared state for last scraper run log
+scraper_logs = {"status": "Idle", "last_run": None, "count": 0}
+
 
 @app.on_event("startup")
 async def startup_event():
     init_db()
-    # Start background IMAP poll loop
     asyncio.create_task(imap_poll_loop())
 
 
 async def imap_poll_loop():
-    """Background task polling IMAP for email replies every 60 seconds."""
     while True:
         try:
             poll_imap_replies()
@@ -35,10 +36,8 @@ async def imap_poll_loop():
         await asyncio.sleep(60)
 
 
-# ==================== WEB UI DASHBOARD (4 TABS) ====================
-
 @app.get("/", response_class=HTMLResponse)
-async def dashboard(request: Request, tab: str = "services"):
+async def dashboard(request: Request, tab: str = "services", filter_segment: str = "all", filter_type: str = "all"):
     conn = get_db()
     cursor = conn.cursor()
 
@@ -46,11 +45,26 @@ async def dashboard(request: Request, tab: str = "services"):
     cursor.execute("SELECT * FROM services ORDER BY id DESC")
     services = cursor.fetchall()
 
-    # Tab 2: Leads & Scraper
-    cursor.execute("SELECT leads.*, services.name as service_name FROM leads LEFT JOIN services ON leads.service_id = services.id ORDER BY leads.id DESC")
+    # Tab 2: Leads & Scraper with filters
+    query = "SELECT leads.*, services.name as service_name FROM leads LEFT JOIN services ON leads.service_id = services.id WHERE 1=1"
+    params = []
+
+    if filter_segment != "all":
+        query += " AND leads.segment = ?"
+        params.append(filter_segment)
+
+    if filter_type == "whatsapp":
+        query += " AND leads.has_whatsapp = 1"
+    elif filter_type == "email":
+        query += " AND leads.email != '' AND leads.email IS NOT NULL"
+    elif filter_type == "landline":
+        query += " AND leads.phone LIKE '+2125%'"
+
+    query += " ORDER BY leads.id DESC"
+    cursor.execute(query, params)
     leads = cursor.fetchall()
 
-    # Tab 3: Campaigns (Services with lead counts)
+    # Tab 3: Campaigns
     cursor.execute("""
         SELECT s.*,
                (SELECT COUNT(*) FROM leads l WHERE l.service_id = s.id AND l.status = 'Selected') as queued_count,
@@ -64,7 +78,7 @@ async def dashboard(request: Request, tab: str = "services"):
         d["is_running"] = campaign_states.get(d["id"], False)
         campaigns.append(d)
 
-    # Tab 4: Hot Leads (Accepted & Replied)
+    # Tab 4: Hot Leads
     cursor.execute("""
         SELECT leads.*, services.name as service_name
         FROM leads
@@ -76,17 +90,24 @@ async def dashboard(request: Request, tab: str = "services"):
 
     conn.close()
 
+    morocco_cities = [
+        "Casablanca", "Rabat", "Salé", "Marrakech", "Tanger",
+        "Agadir", "Fès", "Meknès", "Kénitra", "Oujda", "Tétouan", "Mohammedia"
+    ]
+
     return templates.TemplateResponse("index.html", {
         "request": request,
         "tab": tab,
+        "filter_segment": filter_segment,
+        "filter_type": filter_type,
         "services": services,
         "leads": leads,
         "campaigns": campaigns,
         "hot_leads": hot_leads,
+        "morocco_cities": morocco_cities,
+        "scraper_logs": scraper_logs,
     })
 
-
-# ==================== SERVICES & TEMPLATES CRUD ====================
 
 @app.post("/services/create")
 async def create_service(
@@ -116,32 +137,54 @@ async def delete_service(service_id: int):
     return RedirectResponse(url="/?tab=services", status_code=303)
 
 
-# ==================== SCRAPER & LEADS ====================
-
 @app.post("/scraper/run")
-async def run_scraper(niche: str = Form(...), city: str = Form(...), background_tasks: BackgroundTasks = BackgroundTasks()):
-    """Trigger the scraper in background subprocess."""
+async def run_scraper(
+    niche: str = Form(...),
+    city_select: str = Form("Casablanca"),
+    custom_city: str = Form(""),
+    segment: str = Form("service_no_website"),
+    background_tasks: BackgroundTasks = BackgroundTasks()
+):
+    city = custom_city.strip() if custom_city.strip() else city_select
+    scraper_logs["status"] = f"Running for {niche} in {city} ({segment})..."
+
     def _exec_scrape():
         script_path = Path(__file__).parent.parent / "scraper" / "main.py"
         output_path = Path(__file__).parent.parent / "leads_latest.json"
-        subprocess.run(["python", str(script_path), "--niche", niche, "--location", city, "--output", str(output_path), "--test"])
+        res = subprocess.run(
+            ["python", str(script_path), "--niche", niche, "--location", city, "--segment", segment, "--output", str(output_path), "--test"],
+            capture_output=True, text=True
+        )
 
-        # Import generated leads into SQLite
+        added = 0
         if output_path.exists():
             with open(output_path, "r", encoding="utf-8") as f:
                 data = json.load(f)
             conn = get_db()
             cursor = conn.cursor()
             for item in data:
-                # Check if phone/email already exists
                 cursor.execute("SELECT id FROM leads WHERE phone = ? OR email = ?", (item.get("phone"), item.get("email")))
                 if not cursor.fetchone():
                     cursor.execute(
-                        "INSERT INTO leads (business_name, niche, city, phone, email, website, has_whatsapp, status) VALUES (?, ?, ?, ?, ?, ?, ?, 'New')",
-                        (item.get("business_name"), niche, city, item.get("phone"), item.get("email"), item.get("website"), item.get("has_whatsapp", False))
+                        "INSERT INTO leads (business_name, niche, city, phone, email, website, has_whatsapp, has_website, segment, status) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'New')",
+                        (
+                            item.get("business_name"),
+                            niche,
+                            city,
+                            item.get("phone"),
+                            item.get("email"),
+                            item.get("website"),
+                            item.get("has_whatsapp", False),
+                            item.get("has_website", False),
+                            segment,
+                        )
                     )
+                    added += 1
             conn.commit()
             conn.close()
+
+        scraper_logs["status"] = f"Completed! Added {added} Morocco leads for {niche} in {city}."
+        scraper_logs["count"] = added
 
     background_tasks.add_task(_exec_scrape)
     return RedirectResponse(url="/?tab=leads", status_code=303)
@@ -149,7 +192,6 @@ async def run_scraper(niche: str = Form(...), city: str = Form(...), background_
 
 @app.post("/leads/assign")
 async def assign_leads(lead_ids: list[int] = Form(...), service_id: int = Form(...)):
-    """Assign selected leads to a service and mark as 'Selected' (queued)."""
     conn = get_db()
     cursor = conn.cursor()
     for lid in lead_ids:
@@ -169,38 +211,28 @@ async def delete_lead(lead_id: int):
     return RedirectResponse(url="/?tab=leads", status_code=303)
 
 
-# ==================== CAMPAIGNS & OUTREACH RUNNER ====================
-
 @app.post("/campaigns/{service_id}/toggle")
 async def toggle_campaign(service_id: int, background_tasks: BackgroundTasks):
-    """Start or Pause outreach campaign for a service."""
     current_state = campaign_states.get(service_id, False)
     if current_state:
-        # Pause
         campaign_states[service_id] = False
     else:
-        # Start
         background_tasks.add_task(run_campaign, service_id)
     return RedirectResponse(url="/?tab=campaigns", status_code=303)
 
 
-# ==================== WEBHOOKS & REPLY DETECTION ====================
-
 @app.post("/webhooks/openwa")
 async def openwa_webhook(request: Request):
-    """Handle incoming WhatsApp messages from OpenWA webhook (`message.received`)."""
     try:
         payload = await request.json()
     except Exception:
         return JSONResponse({"status": "error", "message": "Invalid JSON"}, status_code=400)
 
-    # OpenWA webhook event inspection
     event = payload.get("event") or payload.get("type")
     data = payload.get("data", payload)
 
     if event in ("message.received", "incoming_message") or "body" in data:
         sender_raw = data.get("from") or data.get("sender", {}).get("id", "")
-        # Clean phone number
         phone_clean = sender_raw.split("@")[0].strip()
         body = data.get("body") or data.get("text") or data.get("message", "")
         is_from_me = data.get("fromMe", False)
@@ -208,20 +240,16 @@ async def openwa_webhook(request: Request):
         if not is_from_me and phone_clean and body:
             conn = get_db()
             cursor = conn.cursor()
-
-            # Match sender phone to lead (exact or suffix match)
             cursor.execute("SELECT id, business_name, phone, status FROM leads WHERE phone LIKE ?", (f"%{phone_clean}%",))
             lead = cursor.fetchone()
 
             if lead and lead["status"] not in ("Accepted", "Converted", "Opt_Out"):
                 lead_id, business_name, phone, current_status = lead["id"], lead["business_name"], lead["phone"], lead["status"]
 
-                # Check opt out
                 lower_body = body.lower().strip()
                 if lower_body in ("stop", "unsubscribe", "لا"):
                     new_status = "Opt_Out"
                 else:
-                    # Intent classification
                     positive_keywords = ["ok", "oui", "yes", "interested", "mhtam", "bghit", "tamam", "d'accord"]
                     is_accepted = any(kw in lower_body for kw in positive_keywords)
                     new_status = "Accepted" if is_accepted else "Replied"
@@ -234,7 +262,6 @@ async def openwa_webhook(request: Request):
                 conn.commit()
                 conn.close()
 
-                # Send Admin WhatsApp Notification if replied or accepted
                 if new_status in ("Replied", "Accepted"):
                     send_admin_alert(new_status, business_name, "whatsapp", body, phone or phone_clean)
 
@@ -243,7 +270,6 @@ async def openwa_webhook(request: Request):
 
 @app.get("/accept/{lead_id}", response_class=HTMLResponse)
 async def accept_lead_link(lead_id: int):
-    """One-click acceptance link included in outreach emails/messages."""
     conn = get_db()
     cursor = conn.cursor()
     cursor.execute("SELECT * FROM leads WHERE id = ?", (lead_id,))
@@ -260,7 +286,6 @@ async def accept_lead_link(lead_id: int):
             (lead_id,)
         )
         conn.commit()
-        # Trigger Admin Alert
         send_admin_alert("Accepted", lead["business_name"], "web-link", "Clicked Acceptance Link", lead["phone"] or "N/A")
 
     conn.close()

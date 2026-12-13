@@ -1,0 +1,19 @@
+{
+  "agents": [
+    {
+      "agent_id": "a4a5959a7c28c7a38",
+      "agent_type": "claude",
+      "started_at": "2026-12-13T16:06:41.778Z",
+      "parent_mode": "none",
+      "status": "completed",
+      "completed_at": "2026-12-13T16:06:41.778Z",
+      "synthetic": true,
+      "telemetry_status": "unmatched_stop",
+      "telemetry_note": "SubagentStop arrived without a matching SubagentStart; native Agent/Task start telemetry was not observed."
+    }
+  ],
+  "total_spawned": 0,
+  "total_completed": 1,
+  "total_failed": 0,
+  "last_updated": "2026-12-13T16:06:41.836Z"
+}
