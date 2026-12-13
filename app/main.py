@@ -95,18 +95,22 @@ async def dashboard(request: Request, tab: str = "services", filter_segment: str
         "Agadir", "Fès", "Meknès", "Kénitra", "Oujda", "Tétouan", "Mohammedia"
     ]
 
-    return templates.TemplateResponse("index.html", {
-        "request": request,
-        "tab": tab,
-        "filter_segment": filter_segment,
-        "filter_type": filter_type,
-        "services": services,
-        "leads": leads,
-        "campaigns": campaigns,
-        "hot_leads": hot_leads,
-        "morocco_cities": morocco_cities,
-        "scraper_logs": scraper_logs,
-    })
+    return templates.TemplateResponse(
+        request=request,
+        name="index.html",
+        context={
+            "request": request,
+            "tab": tab,
+            "filter_segment": filter_segment,
+            "filter_type": filter_type,
+            "services": services,
+            "leads": leads,
+            "campaigns": campaigns,
+            "hot_leads": hot_leads,
+            "morocco_cities": morocco_cities,
+            "scraper_logs": scraper_logs,
+        }
+    )
 
 
 @app.post("/services/create")

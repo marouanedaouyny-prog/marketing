@@ -43,9 +43,16 @@ def send_email(to_email: str, subject: str, html_content: str) -> bool:
         return False
 
 
+_imap_warning_logged = False
+
+
 def poll_imap_replies():
     """Poll BillionMail IMAP inbox for replies from known leads."""
-    if not IMAP_USER or not IMAP_PASS:
+    global _imap_warning_logged
+    if not IMAP_HOST or "local" in IMAP_HOST or not IMAP_USER or not IMAP_PASS:
+        if not _imap_warning_logged:
+            print("[BillionMail] IMAP not configured or placeholder host/credentials detected. Skipping IMAP polling.")
+            _imap_warning_logged = True
         return
 
     try:
