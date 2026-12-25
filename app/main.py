@@ -4,7 +4,7 @@ import subprocess
 import json
 from pathlib import Path
 from fastapi import FastAPI, Request, Form, BackgroundTasks, HTTPException, Query
-from fastapi.responses import HTMLResponse, RedirectResponse, JSONResponse
+from fastapi.responses import HTMLResponse, RedirectResponse, JSONResponse, FileResponse
 from fastapi.templating import Jinja2Templates
 from app.database import init_db, get_db
 from app.openwa import send_admin_alert
@@ -317,3 +317,11 @@ async def update_lead_status(lead_id: int, status: str = Form(...)):
     conn.commit()
     conn.close()
     return RedirectResponse(url="/?tab=hot_leads", status_code=303)
+
+
+@app.get("/bg.mp4")
+async def get_bg_video():
+    video_path = Path(__file__).resolve().parent.parent / "bg.mp4"
+    if not video_path.exists():
+        raise HTTPException(status_code=404, detail="Background video not found")
+    return FileResponse(path=str(video_path), media_type="video/mp4")
